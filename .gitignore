@@ -1,0 +1,172 @@
+
+# ==========================================
+# TERRAFORM
+# ==========================================
+
+# Terraform working directory
+**/.terraform/*
+**/.terraform/**
+
+# State files
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Variable files (may contain secrets)
+*.tfvars
+*.tfvars.json
+*.auto.tfvars
+*.auto.tfvars.json
+
+# Override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform CLI configuration
+.terraformrc
+terraform.rc
+
+# Plan files
+*.tfplan
+tfplan
+plan.out
+
+# Lock file: recommended to KEEP in Git
+# .terraform.lock.hcl
+
+# ==========================================
+# GOOGLE CLOUD / GKE
+# ==========================================
+
+# Service account credentials
+*service-account*.json
+*gcp-credentials*.json
+google-credentials.json
+application_default_credentials.json
+
+# Local Google Cloud configuration
+.gcloud/
+.config/gcloud/
+
+# ==========================================
+# KUBERNETES
+# ==========================================
+
+# Local kubeconfig
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+
+# Secrets and certificates
+**/*secret*.yaml
+**/*secret*.yml
+**/*credentials*.yaml
+**/*credentials*.yml
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Temporary manifests
+*.bak
+*.orig
+*.rej
+
+# ==========================================
+# HELM
+# ==========================================
+
+# Helm dependencies
+**/charts/**/charts/
+
+# Helm packaged charts
+*.tgz
+
+# Helm local cache
+.helm/
+
+# ==========================================
+# OBSERVABILITY / O11Y
+# ==========================================
+
+# Prometheus
+prometheus-data/
+prometheus_db/
+*.prom
+
+# Grafana
+grafana-data/
+grafana.db
+grafana.db-shm
+grafana.db-wal
+
+# Loki
+loki-data/
+
+# Tempo
+tempo-data/
+
+# Jaeger
+jaeger-data/
+
+# OpenTelemetry Collector
+otel-data/
+otel-logs/
+
+# Alertmanager
+alertmanager-data/
+
+# ==========================================
+# ENVIRONMENT VARIABLES
+# ==========================================
+
+.env
+.env.*
+!.env.example
+!.env.template
+
+# ==========================================
+# IDE / EDITORS
+# ==========================================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ==========================================
+# OS
+# ==========================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# LOGS / TEMPORARY FILES
+# ==========================================
+
+*.log
+logs/
+tmp/
+temp/
+.cache/
+
+# ==========================================
+# CI/CD
+# ==========================================
+
+# Local pipeline artifacts
+.artifacts/
+coverage/
+dist/
+build/
