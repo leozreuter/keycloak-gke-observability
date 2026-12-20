@@ -12,3 +12,18 @@ output "vpc_id" {
   description = "ID da VPC"
   value       = module.network.network_id
 }
+
+output "keycloak_ip_address" {
+  description = "IP público fixo do Keycloak"
+  value       = module.network.keycloak_ip_address
+}
+
+output "keycloak_ip_name" {
+  description = "Nome do IP (usado na annotation do Ingress)"
+  value       = module.network.keycloak_ip_name
+}
+
+output "keycloak_domain" {
+  description = "Domínio do Keycloak via nip.io"
+  value       = "keycloak.${module.network.keycloak_ip_address}.nip.io or app.leoeju.com.br"
+}

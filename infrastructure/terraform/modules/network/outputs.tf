@@ -13,3 +13,11 @@ output "pods_range_name" {
 output "services_range_name" {
   value = "services-range"
 }
+
+output "keycloak_ip_address" {
+  value = google_compute_global_address.keycloak_ip.address
+}
+
+output "keycloak_ip_name" {
+  value = google_compute_global_address.keycloak_ip.name
+}

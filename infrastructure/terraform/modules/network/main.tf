@@ -19,3 +19,7 @@ resource "google_compute_subnetwork" "subnet" {
     ip_cidr_range = "10.30.0.0/20"
   }
 }
+
+resource "google_compute_global_address" "keycloak_ip" {
+  name = "keycloak-ip"
+}
