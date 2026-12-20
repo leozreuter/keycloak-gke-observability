@@ -35,7 +35,7 @@ terraform.rc
 # Plan files
 *.tfplan
 tfplan
-plan.out
+**plan.out**
 
 # Lock file: recommended to KEEP in Git
 # .terraform.lock.hcl
