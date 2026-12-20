@@ -1,0 +1,225 @@
+# Service principal
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: keycloak
+  labels:
+    app: keycloak
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+spec:
+  type: ClusterIP
+  selector:
+    app: keycloak
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: http
+---
+# Service de gerenciamento (o11y)
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-management
+  namespace: keycloak
+  labels:
+    app: keycloak
+    component: management
+spec:
+  type: ClusterIP
+  selector:
+    app: keycloak
+  ports:
+    - name: management
+      port: 9000
+      targetPort: management
+---
+# Service headless
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-discovery
+  namespace: keycloak
+  labels:
+    app: keycloak
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: keycloak
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak
+  namespace: keycloak
+  labels:
+    app: keycloak
+spec:
+  serviceName: keycloak-discovery
+  replicas: 2
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      # O Keycloak não precisa falar com a API do Kubernetes.
+      # Sem token montado, um pod comprometido não consegue usá-la.
+      automountServiceAccountToken: false
+
+      # Segurança do pod: nunca roda como root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Alta disponibilidade: no máximo 1 réplica por nó.
+      # Se um nó cair, a outra réplica continua atendendo.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: keycloak
+
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.3
+          args: ["start"]
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          env:
+            # USER ADMIN
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: "admin"
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-admin
+                  key: password
+
+            # DB PostgreSQL
+            - name: "KC_DB"
+              value: "postgres"
+            - name: "KC_DB_URL_PROPERTIES"
+              value: "?sslmode=require" # CloudSQL apenas conexão com SSL
+            - name: "KC_DB_URL_HOST"
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-db
+                  key: host
+            - name: "KC_DB_URL_DATABASE"
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-db
+                  key: name
+            - name: "KC_DB_PASSWORD"
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-db
+                  key: password
+            - name: "KC_DB_USERNAME"
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-db
+                  key: username
+            - name: "KC_DB_POOL_MAX_SIZE"
+              value: "10"
+
+            # Host e Proxy
+            - name: "KC_HOSTNAME"
+              value: "https://keycloak.136.68.70.225.nip.io"
+            - name: KC_HTTP_ENABLED
+              value: "true" # quem faz HTTPS é o LB GCP
+            - name: KC_PROXY_HEADERS
+              value: "xforwarded"
+
+            # O11Y
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_METRICS_ENABLED
+              value: "true"
+            - name: KC_EVENT_METRICS_USER_ENABLED # Métricas de eventos de usuário
+              value: "true"
+            - name: KC_EVENT_METRICS_USER_TAGS
+              value: "realm,clientId"
+            - name: KC_LOG_CONSOLE_OUTPUT
+              value: "json" # Logs em JSON
+
+            # Cache
+            - name: "KC_CACHE"
+              value: "ispn"
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: KC_CACHE_EMBEDDED_NETWORK_BIND_ADDRESS
+              value: "$(POD_IP)"
+
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+            - name: jgroups
+              containerPort: 7800
+            - name: jgroups-fd
+              containerPort: 57800
+
+          # Startup: dá até 10 min (120 x 5s) para a 1ª subida,
+          # que cria todas as tabelas no banco.
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 120
+
+          # Readiness: só recebe tráfego quando está pronto (inclui banco ok).
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 10
+            failureThreshold: 3
+
+          # Liveness: se travar, o Kubernetes reinicia o container.
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 10
+            failureThreshold: 3
+
+          #https://www.keycloak.org/high-availability/multi-cluster/concepts-memory-and-cpu-sizing#multi-cluster-performance-recommendations
+          resources:
+            limits:
+              cpu: "2"
+              memory: 1500Mi
+            requests: #
+              cpu: 500m
+              memory: 1250Mi
+---
+# PodDisruptionBudget min pods up 1
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: keycloak
+  namespace: keycloak
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: keycloak
