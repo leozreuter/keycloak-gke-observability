@@ -8,6 +8,7 @@ metadata:
     app: keycloak
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "keycloak-backendconfig"}'
 spec:
   type: ClusterIP
   selector:

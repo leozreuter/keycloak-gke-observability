@@ -1,0 +1,63 @@
+# BackendConfig https://docs.cloud.google.com/kubernetes-engine/docs/how-to/ingress-configuration?hl=pt#direct_health
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: keycloak-backendconfig
+  namespace: keycloak
+spec:
+  healthCheck:
+    type: HTTP
+    port: 9000
+    requestPath: /health/ready
+    checkIntervalSec: 10
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+  sessionAffinity:
+    affinityType: "GENERATED_COOKIE"
+---
+# FrontendConfig https://docs.cloud.google.com/kubernetes-engine/docs/how-to/ingress-configuration?hl=pt#https_redirect
+apiVersion: networking.gke.io/v1beta1
+kind: FrontendConfig
+metadata:
+  name: keycloak-frontendconfig
+  namespace: keycloak
+spec:
+  # Redirect http:// -> https://
+  redirectToHttps:
+    enabled: true
+    responseCodeName: MOVED_PERMANENTLY_DEFAULT
+---
+# ManagedCertificate
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: keycloak-cert
+  namespace: keycloak
+spec:
+  domains:
+    - keycloak.136.68.70.225.nip.io
+---
+# Ingress (GCP LB) https://docs.cloud.google.com/kubernetes-engine/docs/concepts/ingress#ingress-resource-mappings
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak
+  namespace: keycloak
+  annotations:
+    kubernetes.io/ingress.class: "gce" # Load Balancer externo do Google https://docs.cloud.google.com/kubernetes-engine/docs/concepts/ingress#deprecated_annotation
+    kubernetes.io/ingress.global-static-ip-name: "keycloak-ip" # o IP fixo do Terraform
+    networking.gke.io/managed-certificates: "keycloak-cert" # o certificado acima
+    networking.gke.io/v1beta1.FrontendConfig: "keycloak-frontendconfig"
+spec:
+  rules:
+    - host: keycloak.136.68.70.225.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8080
