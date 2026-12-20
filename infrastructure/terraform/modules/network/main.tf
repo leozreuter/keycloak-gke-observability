@@ -23,3 +23,30 @@ resource "google_compute_subnetwork" "subnet" {
 resource "google_compute_global_address" "keycloak_ip" {
   name = "keycloak-ip"
 }
+
+resource "google_project_service" "servicenetworking" {
+  service            = "servicenetworking.googleapis.com"
+  disable_on_destroy = false
+}
+
+# Reserva uma faixa de IPs da VPC para os serviços do Google (Cloud SQL).
+resource "google_compute_global_address" "private_service_range" {
+  name          = "google-managed-services-range"
+  purpose       = "VPC_PEERING"
+  address_type  = "INTERNAL"
+  address       = "10.40.0.0"
+  prefix_length = 16
+  network       = google_compute_network.vpc.id
+}
+
+resource "google_service_networking_connection" "private_vpc_connection" {
+  network                 = google_compute_network.vpc.id
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.private_service_range.name]
+
+  # Evita um erro conhecido: o Google não deixa apagar o peering
+  # enquanto ainda existe um Cloud SQL usando ele.
+  deletion_policy = "ABANDON"
+
+  depends_on = [google_project_service.servicenetworking]
+}
