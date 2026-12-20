@@ -27,3 +27,8 @@ output "keycloak_domain" {
   description = "Domínio do Keycloak via nip.io"
   value       = "keycloak.${module.network.keycloak_ip_address}.nip.io or app.leoeju.com.br"
 }
+
+output "keycloak_db_private_ip" {
+  description = "IP privado do Cloud SQL"
+  value       = module.database.private_ip
+}

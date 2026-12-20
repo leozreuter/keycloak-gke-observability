@@ -16,3 +16,12 @@ module "gke" {
   pods_range_name     = module.network.pods_range_name
   services_range_name = module.network.services_range_name
 }
+
+module "database" {
+  source = "./modules/database"
+
+  region     = var.region
+  network_id = module.network.network_id
+
+  depends_on = [module.network, google_project_service.secretmanager]
+}
