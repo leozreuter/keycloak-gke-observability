@@ -14,6 +14,9 @@ Demonstrar a implantação e operação de uma solução de gerenciamento de ide
 - **Terraform**: provisionamento de infraestrutura como código.
 - **Prometheus**: coleta de métricas.
 - **Grafana**: visualização e monitoramento.
+- **Loki** e **Grafana Alloy**: coleta e consulta de logs.
+- **Cloud SQL (PostgreSQL)**: banco de dados do Keycloak.
+- **External Secrets Operator** + **Secret Manager**: segredos fora do repositório.
 
 ### Escopo do projeto
 
@@ -27,12 +30,11 @@ Demonstrar a implantação e operação de uma solução de gerenciamento de ide
 ### Estrutura do repositório
 
 ```
-├── docs/ # Documentação e arquitetura
-├── infrastructure/ # Infraestrutura como código (Terraform)
-├── kubernetes/ # Manifestos Kubernetes
-├── observability/ # Configurações de monitoramento
-├── security/ # Configurações de segurança
-└── scripts/ # Scripts de automação
+├── docs/                      # Documentação e arquitetura
+├── infrastructure/terraform/  # Infraestrutura como código (Terraform)
+├── k8s/                       # Manifestos Kubernetes
+├── observability/             # Configurações de monitoramento
+└── scripts/                   # Scripts de automação
 ```
 
 ### Status
