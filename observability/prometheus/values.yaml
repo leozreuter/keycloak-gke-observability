@@ -1,0 +1,118 @@
+# Control plane: é gerenciado pelo Google e não expõe métricas
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# O GKE não usa coreDns, utiliza kubeDns mas não expõe métricas pelo cluster
+coreDns:
+  enabled: false
+kubeDns:
+  enabled: false
+
+# Prometheus Operator
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+# Prometheus
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 30s
+    retention: 7d
+    retentionSize: 8GB # 7d ou até 8 GB de retenção
+
+    # IMPORTANTE: por padrão, o Prometheus só enxerga ServiceMonitors e regras
+    # que tenham o label deste release do Helm. Com "false", ele enxerga
+    # TODOS, de qualquer namespace. É isso que permite criar o ServiceMonitor
+    # do Keycloak sem amarrá-lo à instalação do Helm.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 768Mi
+      limits:
+        memory: 1536Mi
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+# Alertmanager
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+# Grafana
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  # Sem disco: dashboards e datasources são definidos como código
+  persistence:
+    enabled: false
+
+  # O "sidecar" é um container ao lado do Grafana que procura ConfigMaps
+  # com o label grafana_dashboard em QUALQUER namespace e os carrega como dashboards.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+
+  defaultDashboardsTimezone: browser
+
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100
+      editable: false
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# Coletores auxiliares
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
