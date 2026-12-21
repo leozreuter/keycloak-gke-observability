@@ -36,3 +36,9 @@ variable "keycloak_subdomain" {
   description = "Subdomínio público do Keycloak"
   type        = string
 }
+
+variable "login_rate_limit_per_10s" {
+  description = "Máximo de requisições de login por IP a cada 10 segundos (rate limit da Cloudflare)"
+  type        = number
+  default     = 20
+}
