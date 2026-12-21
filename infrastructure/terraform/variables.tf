@@ -42,3 +42,8 @@ variable "login_rate_limit_per_10s" {
   type        = number
   default     = 20
 }
+
+variable "keycloak_admin_emails" {
+  description = "E-mails autorizados pelo Cloudflare Access a abrir o console admin do Keycloak"
+  type        = list(string)
+}
