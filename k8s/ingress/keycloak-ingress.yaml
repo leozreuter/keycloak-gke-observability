@@ -23,6 +23,7 @@ metadata:
   name: keycloak-frontendconfig
   namespace: keycloak
 spec:
+  sslPolicy: keycloak-ssl-policy
   # Redirect http:// -> https://
   redirectToHttps:
     enabled: true

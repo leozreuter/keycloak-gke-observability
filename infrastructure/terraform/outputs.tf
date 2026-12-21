@@ -32,3 +32,8 @@ output "keycloak_db_private_ip" {
   description = "IP privado do Cloud SQL"
   value       = module.database.private_ip
 }
+
+output "keycloak_ssl_policy_name" {
+  description = "Nome da SSL policy (usado no FrontendConfig)"
+  value       = google_compute_ssl_policy.keycloak.name
+}
