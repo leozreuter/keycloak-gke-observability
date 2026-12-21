@@ -4,9 +4,12 @@ resource "google_compute_network" "vpc" {
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  name          = "keycloak-subnet"
-  region        = var.region
-  network       = google_compute_network.vpc.id
+  name    = "keycloak-subnet"
+  region  = var.region
+  network = google_compute_network.vpc.id
+
+  private_ip_google_access = true
+
   ip_cidr_range = "10.10.0.0/20"
 
   secondary_ip_range {
@@ -45,4 +48,28 @@ resource "google_service_networking_connection" "private_vpc_connection" {
   deletion_policy = "ABANDON"
 
   depends_on = [google_project_service.servicenetworking]
+}
+
+resource "google_compute_router" "router" {
+  name    = "keycloak-router"
+  region  = var.region
+  network = google_compute_network.vpc.id
+}
+
+resource "google_compute_router_nat" "nat" {
+  name                               = "keycloak-nat"
+  router                             = google_compute_router.router.name
+  region                             = var.region
+  nat_ip_allocate_option             = "AUTO_ONLY"
+  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
+
+  subnetwork {
+    name                    = google_compute_subnetwork.subnet.id
+    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
+  }
+
+  log_config {
+    enable = true
+    filter = "ERRORS_ONLY"
+  }
 }
