@@ -1,0 +1,133 @@
+name: security
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+    workflow_dispatch: {}
+
+# ler o código e publicar resultados SARIF.
+permissions:
+    contents: read
+    security-events: write
+
+concurrency:
+    group: security-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    CHECKOV_IMAGE: bridgecrew/checkov:3.4.15
+    TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+    terraform:
+        name: Terraform fmt/validate
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: infrastructure/terraform
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+              with:
+                  terraform_version: 1.17.3
+            - name: terraform fmt
+              continue-on-error: true
+              run: terraform fmt -check -recursive -diff
+            - name: terraform init (sem backend e credenciais)
+              run: terraform init -backend=false -input=false
+            - name: terraform validate
+              continue-on-error: true
+              run: terraform validate
+
+    checkov:
+        name: Checkov (Terraform + Kubernetes)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: checkov
+              run: |
+                  mkdir -p results
+                  docker run --rm -v "$PWD":/repo -w /repo "$CHECKOV_IMAGE" \
+                      -d infrastructure/terraform -d k8s \
+                      --framework terraform kubernetes \
+                      --skip-path .terraform \
+                      --download-external-modules false \
+                      --soft-fail --compact --quiet \
+                      -o cli -o sarif --output-file-path console,results/checkov.sarif
+            - name: publicar no Code scanning
+              if: always()
+              uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+              with:
+                  sarif_file: results/checkov.sarif
+                  category: checkov
+
+    images:
+        name: Listar imagens dos manifests
+        runs-on: ubuntu-latest
+        outputs:
+            list: ${{ steps.list.outputs.list }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: imagens usadas em k8s/
+              id: list
+              run: |
+                  list=$(grep -rhoE '^\s*image:\s*[^ #]+' k8s | awk '{print $2}' | sort -u | jq -R . | jq -sc .)
+                  echo "$list"
+                  echo "list=$list" >> "$GITHUB_OUTPUT"
+
+    trivy-images:
+        name: Trivy ${{ matrix.image }}
+        needs: images
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                image: ${{ fromJSON(needs.images.outputs.list) }}
+        steps:
+            - name: categoria do resultado
+              id: name
+              env:
+                  IMAGE: ${{ matrix.image }}
+              run: echo "name=$(echo "$IMAGE" | sed 's#.*/##; s#[:@].*##')" >> "$GITHUB_OUTPUT"
+            - name: trivy image
+              env:
+                  IMAGE: ${{ matrix.image }}
+              run: |
+                  mkdir -p results
+                  docker run --rm -v "$PWD/results":/results "$TRIVY_IMAGE" image \
+                      --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 \
+                      --format sarif --output /results/trivy.sarif "$IMAGE"
+            - name: publicar no Code scanning
+              if: always()
+              uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+              with:
+                  sarif_file: results/trivy.sarif
+                  category: trivy-${{ steps.name.outputs.name }}
+
+    trivy-secrets:
+        name: Trivy (segredos no repositório)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: trivy fs --scanners secret
+              run: |
+                  mkdir -p results
+                  docker run --rm -v "$PWD":/repo -w /repo "$TRIVY_IMAGE" fs \
+                    --scanners secret --exit-code 0 \
+                    --format sarif --output results/trivy-secrets.sarif .
+            - name: publicar no Code scanning
+              if: always()
+              uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+              with:
+                  sarif_file: results/trivy-secrets.sarif
+                  category: trivy-secrets
