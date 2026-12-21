@@ -20,23 +20,6 @@ resource "google_compute_subnetwork" "subnet" {
   }
 }
 
-resource "google_compute_firewall" "allow_lb_health_checks" {
-  name      = "allow-gcp-lb-health-checks"
-  network   = google_compute_network.vpc.id
-  direction = "INGRESS"
-
-  source_ranges = ["130.211.0.0/22", "35.191.0.0/16"] # Faixas oficiais de LB/HealthCheck https://docs.cloud.google.com/load-balancing/docs/health-check-concepts#ip-ranges-gfe
-
-  allow {
-    protocol = "tcp"
-    ports    = ["8080", "9000"]
-  }
-}
-
-resource "google_compute_global_address" "keycloak_ip" {
-  name = "keycloak-ip"
-}
-
 resource "google_project_service" "servicenetworking" {
   service            = "servicenetworking.googleapis.com"
   disable_on_destroy = false
