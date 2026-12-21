@@ -158,6 +158,12 @@ spec:
               value: "realm,clientId"
             - name: KC_LOG_CONSOLE_OUTPUT
               value: "json" # Logs em JSON
+            - name: KC_HTTP_METRICS_HISTOGRAMS_ENABLED
+              value: "true"
+            - name: KC_CACHE_METRICS_HISTOGRAMS_ENABLED
+              value: "true"
+            - name: KC_HTTP_METRICS_SLOS
+              value: "250,500,1000"
 
             # Cache
             - name: "KC_CACHE"
