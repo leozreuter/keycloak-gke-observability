@@ -1,0 +1,79 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: keycloak-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: keycloak
+      rules:
+        # Disponibilidade: nenhum pod do Keycloak respondendo métricas.
+        - alert: KeycloakDown
+          expr: sum(up{job="keycloak-management"}) == 0 or absent(up{job="keycloak-management"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Keycloak fora do ar
+            description: Nenhum pod do Keycloak está respondendo há 2 minutos.
+
+        # Segurança: muitas falhas de login em pouco tempo (brute force) por realm
+        - alert: KeycloakLoginFailureSpike
+          expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > 20
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pico de falhas de login no realm {{ $labels.realm }}"
+            description: '{{ $value | humanize }} falhas de login nos últimos 5 minutos. Veja no Loki: {namespace="keycloak"} |= "LOGIN_ERROR"'
+
+        # Erros: mais de 5% das requisições com 5xx (sem contar health checks).
+        - alert: KeycloakHighErrorRate
+          expr: |
+            sum(rate(http_server_requests_seconds_count{namespace="keycloak", status=~"5..", uri!~"/health.*|/metrics"}[5m]))
+              /
+            sum(rate(http_server_requests_seconds_count{namespace="keycloak", uri!~"/health.*|/metrics"}[5m]))
+              > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Keycloak com muitos erros 5xx
+            description: "{{ $value | humanizePercentage }} das requisições estão falhando com erro do servidor."
+
+        # Latência: p95 acima de 1 segundo.
+        - alert: KeycloakHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_server_requests_seconds_bucket{namespace="keycloak", uri!~"/health.*|/metrics"}[5m]))
+            ) > 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Keycloak lento
+            description: "95% das requisições levam até {{ $value | humanizeDuration }} (limite: 1s)."
+
+        # Saturação: heap da JVM quase cheio.
+        - alert: KeycloakHeapHigh
+          expr: |
+            sum by (pod) (jvm_memory_used_bytes{namespace="keycloak", area="heap"})
+              /
+            sum by (pod) (jvm_memory_max_bytes{namespace="keycloak", area="heap"} > 0)
+              > 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Heap da JVM acima de 90% em {{ $labels.pod }}"
+            description: "Uso de heap em {{ $value | humanizePercentage }}. Risco de lentidão por GC ou OutOfMemory."
+
+        # Saturação: requisições esperando conexão livre com o banco.
+        - alert: KeycloakDBPoolExhausted
+          expr: max by (pod) (agroal_awaiting_count{namespace="keycloak"}) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pool de conexões com o banco esgotado em {{ $labels.pod }}"
+            description: "Há requisições esperando conexão com o Cloud SQL há 5 minutos (pool máximo: 10 por pod)."
