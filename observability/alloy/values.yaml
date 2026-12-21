@@ -1,0 +1,113 @@
+controller:
+  type: deployment
+  replicas: 1
+  volumes:
+    extra:
+      - name: alloy-data
+        emptyDir: {}
+
+alloy:
+  stabilityLevel: generally-available
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+  mounts:
+    extra:
+      - name: alloy-data
+        mountPath: /tmp/alloy
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 473
+    runAsGroup: 473
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: RuntimeDefault
+  configMap:
+    content: |
+      // 1) Descobre todos os pods do cluster pela API do Kubernetes.
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      // 2) Transforma metadados do pod em labels do Loki.
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      // 3) Lê os logs pela API (kubectl logs), sem montar disco do node.
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.pods.receiver]
+      }
+
+      // 4) Nos logs do Keycloak (JSON), extrai o nível como label.
+      loki.process "pods" {
+        stage.match {
+          selector = "{namespace=\"keycloak\", container=\"keycloak\"}"
+
+          stage.json {
+            expressions = { level = "level" }
+          }
+          stage.labels {
+            values = { level = "" }
+          }
+        }
+
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      // 5) Envia para o Loki.
+      loki.write "loki" {
+        endpoint {
+          url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+        }
+      }
+
+configReloader:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 473
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+
+rbac:
+  create: true
+  # Só o necessário para ler logs, por default lia até Secrets.
+  rules:
+    - apiGroups: [""]
+      resources: ["pods", "pods/log"]
+      verbs: ["get", "list", "watch"]
+  clusterRules:
+    - apiGroups: [""]
+      resources: ["namespaces"]
+      verbs: ["get", "list", "watch"]
+
+# O Prometheus também coleta as métricas do próprio Alloy.
+serviceMonitor:
+  enabled: true
