@@ -37,3 +37,13 @@ output "keycloak_ssl_policy_name" {
   description = "Nome da SSL policy (usado no FrontendConfig)"
   value       = google_compute_ssl_policy.keycloak.name
 }
+
+output "keycloak_public_url" {
+  description = "URL pública do Keycloak (via Cloudflare Tunnel)"
+  value       = "https://${local.keycloak_hostname}"
+}
+
+output "cloudflare_tunnel_id" {
+  description = "ID do Cloudflare Tunnel"
+  value       = cloudflare_zero_trust_tunnel_cloudflared.keycloak.id
+}

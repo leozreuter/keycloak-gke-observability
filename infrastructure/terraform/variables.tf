@@ -20,3 +20,19 @@ variable "environment" {
   type        = string
   default     = "dev"
 }
+
+variable "cloudflare_api_token" {
+  description = "API Token da Cloudflare"
+  type        = string
+  sensitive   = true
+}
+
+variable "cloudflare_zone_name" {
+  description = "Domínio (zona) na Cloudflare"
+  type        = string
+}
+
+variable "keycloak_subdomain" {
+  description = "Subdomínio público do Keycloak"
+  type        = string
+}

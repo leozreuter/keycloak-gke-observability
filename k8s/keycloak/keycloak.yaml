@@ -141,7 +141,7 @@ spec:
 
             # Host e Proxy
             - name: "KC_HOSTNAME"
-              value: "https://keycloak.136.68.70.225.nip.io"
+              value: "https://app.leoeju.com.br"
             - name: KC_HTTP_ENABLED
               value: "true" # quem faz HTTPS é o LB GCP
             - name: KC_PROXY_HEADERS
