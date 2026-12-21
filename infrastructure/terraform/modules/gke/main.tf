@@ -7,8 +7,8 @@ resource "google_container_cluster" "primary" {
 
   initial_node_count = 1
 
-  networking_mode = "VPC_NATIVE"
-
+  networking_mode   = "VPC_NATIVE"
+  datapath_provider = "ADVANCED_DATAPATH"
   ip_allocation_policy {
     cluster_secondary_range_name  = var.pods_range_name
     services_secondary_range_name = var.services_range_name
