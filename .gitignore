@@ -65,8 +65,6 @@ kubeconfig.*
 *.kubeconfig
 
 # Secrets and certificates
-**/*secret*.yaml
-**/*secret*.yml
 **/*credentials*.yaml
 **/*credentials*.yml
 *.pem
